@@ -44,27 +44,20 @@ uint8_t board[HEIGHT];
 
 // cursor invisível
 int cursor_x = 0;
-int cursor_y = 0;
+int cursor = 0;
 
 Piece t = {
     0b00000000,
     0b00001000,
     0b00011100,
-    0b00000000,
+    0b00000000
 };
 
 Piece square = {
     0b00001000,
     0b00011100,
     0b00000000,
-    0b00000000,
-};
-
-Piece  = {
-    0b00001000,
-    0b00011100,
-    0b00000000,
-    0b00000000,
+    0b00000000
 };
 
 Piece curr_piece;
@@ -74,7 +67,7 @@ void print_board()
     for (int i = 0; i < HEIGHT; i++) {
 
         // print current piece in cursor as 'O'
-        if (i >= cursor && i < cursor + 2) {
+        if (i >= cursor && i < cursor + 4) {
             for (int j = WIDTH - 1; j >= 0; j--) {
                 if (board[i] >> j & 0x01) {
                     printf("X ");
@@ -116,7 +109,7 @@ void descend_cursor()
             &&
             // check bottom of the board
             (
-             cursor < (HEIGHT - 2)
+             cursor < (HEIGHT - 1)
             )
        ) {
         cursor++;
