@@ -4,12 +4,13 @@
 #define PIECES_H
 
 #include <stdint.h>
+#include <stdlib.h>
 
 typedef struct piece {
     uint8_t p[4];
 } Piece;
 
-// Cada linha representa uma linha da peça em uma matriz 4x4.
+// Cada peça ocupa quatro linhas de oito bits.
 static const Piece I = {
     0b00001111, 
     0b00000000, 
@@ -60,5 +61,10 @@ static const Piece L = {
 };
 
 static const Piece standard_pieces[7] = {I, O, T, S, Z, J, L};
+
+static inline Piece random_piece(void)
+{
+    return standard_pieces[rand() % 7];
+}
 
 #endif

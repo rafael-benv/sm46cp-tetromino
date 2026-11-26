@@ -19,15 +19,11 @@
 #include <stdio.h>
 #include <unistd.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <time.h>
 #include <termios.h>
 #include <sys/select.h>
-
-// struct de peça, uma matriz binária de 4x8 (4x4 é possível, mas o código
-// ficaria muito bagunçado)
-typedef struct piece {
-    uint8_t p[4];
-} Piece;
+#include "pieces.h"
 
 // definir a escala do jogo com essas constantes
 #define HEIGHT 16
@@ -45,20 +41,6 @@ uint8_t board[HEIGHT];
 // cursor invisível
 int cursor_x = 0;
 int cursor = 0;
-
-Piece t = {
-    0b00000000,
-    0b00001000,
-    0b00011100,
-    0b00000000
-};
-
-Piece square = {
-    0b00001000,
-    0b00011100,
-    0b00000000,
-    0b00000000
-};
 
 Piece curr_piece;
 
@@ -121,7 +103,7 @@ void descend_cursor()
         board[cursor + 2] |= curr_piece.p[2];
         board[cursor + 3] |= curr_piece.p[3];
         cursor = -2;
-        curr_piece = t;
+        curr_piece = random_piece();
     }
 }
 
@@ -225,9 +207,10 @@ void reset_terminal_settings()
 
 int main(void)
 {
+    srand((unsigned int)time(NULL));
     set_terminal_settings();
 
-    curr_piece = t;
+    curr_piece = random_piece();
     uint8_t bus = 0;
 
     while (1) {
