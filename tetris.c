@@ -44,6 +44,21 @@ int cursor = 0;
 
 Piece curr_piece;
 
+int piece_anchor_x(const Piece *piece)
+{
+    int anchor = WIDTH;
+
+    for (int row = 0; row < 4; row++) {
+        for (int col = 0; col < WIDTH; col++) {
+            if ((piece->p[row] & (1u << col)) && col < anchor) {
+                anchor = col;
+            }
+        }
+    }
+
+    return anchor == WIDTH ? 0 : anchor;
+}
+
 int piece_can_fit(const Piece *piece, int top)
 {
     for (int row = 0; row < 4; row++) {
@@ -52,6 +67,43 @@ int piece_can_fit(const Piece *piece, int top)
         if (board_row >= HEIGHT) return 0;
         if (board_row >= 0 && (board[board_row] & piece->p[row])) return 0;
     }
+    return 1;
+}
+
+int rotate_curr_piece(void)
+{
+    uint8_t cells[4][4] = {{0}};
+    Piece rotated = {{0}};
+    int has_cells = 0;
+
+    for (int row = 0; row < 4; row++) {
+        for (int col = 0; col < WIDTH; col++) {
+            if (!(curr_piece.p[row] & (1u << col))) continue;
+
+            int local_col = col - cursor_x;
+            if (local_col < 0 || local_col >= 4) return 0;
+            cells[row][local_col] = 1;
+            has_cells = 1;
+        }
+    }
+
+    if (!has_cells) return 0;
+
+    for (int row = 0; row < 4; row++) {
+        for (int col = 0; col < 4; col++) {
+            if (!cells[row][col]) continue;
+
+            // Os bits crescem para a esquerda na tela; essa transformação gira no sentido horário.
+            int rotated_row = 3 - col;
+            int rotated_col = row;
+            int board_col = cursor_x + rotated_col;
+            if (board_col < 0 || board_col >= WIDTH) return 0;
+            rotated.p[rotated_row] |= (uint8_t)(1u << board_col);
+        }
+    }
+
+    if (!piece_can_fit(&rotated, cursor)) return 0;
+    curr_piece = rotated;
     return 1;
 }
 
@@ -130,6 +182,7 @@ int descend_cursor()
 
     cursor = -2;
     curr_piece = random_piece();
+    cursor_x = piece_anchor_x(&curr_piece);
     return 0;
 }
 
@@ -158,7 +211,10 @@ void shift_curr_piece(char dir)
         }
     }
 
-    if (piece_can_fit(&shifted, cursor)) curr_piece = shifted;
+    if (piece_can_fit(&shifted, cursor)) {
+        curr_piece = shifted;
+        cursor_x += (dir == 'l') ? 1 : -1;
+    }
 }
 
 void input()
@@ -183,6 +239,7 @@ void input()
                         read(STDIN_FILENO, &seq[1], 1) == 1) {
                     if (seq[0] == '[') {
                         switch (seq[1]) {
+                            case 'A': rotate_curr_piece(); break;
                             case 'C': shift_curr_piece('r');    break;
                             case 'D': shift_curr_piece('l');    break;
                         }
@@ -216,6 +273,7 @@ int main(void)
     set_terminal_settings();
 
     curr_piece = random_piece();
+    cursor_x = piece_anchor_x(&curr_piece);
     uint8_t bus = 0;
 
     while (1) {

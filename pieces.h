@@ -10,7 +10,8 @@ typedef struct piece {
     uint8_t p[4];
 } Piece;
 
-// Cada peça ocupa quatro linhas de oito bits.
+// Cada peça usa quatro linhas de bits e deve caber em uma matriz local 4x4.
+// Os bits de cada linha indicam as colunas do tabuleiro.
 static const Piece I = {
     0b00001111, 
     0b00000000, 
