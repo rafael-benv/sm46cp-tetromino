@@ -44,6 +44,17 @@ int cursor = 0;
 
 Piece curr_piece;
 
+int piece_can_fit(const Piece *piece, int top)
+{
+    for (int row = 0; row < 4; row++) {
+        int board_row = top + row;
+        if (piece->p[row] == 0) continue;
+        if (board_row >= HEIGHT) return 0;
+        if (board_row >= 0 && (board[board_row] & piece->p[row])) return 0;
+    }
+    return 1;
+}
+
 void print_board()
 {
     for (int i = 0; i < HEIGHT; i++) {
@@ -79,32 +90,28 @@ void print_board()
     BACK;
 }
 
-void descend_cursor()
+int descend_cursor()
 {
-    if (
-            // check piece overlap with fixed board
-            !(
-                (board[cursor + 2] & curr_piece.p[1]) ||
-                (board[cursor + 3] & curr_piece.p[2]) ||
-                (board[cursor + 4] & curr_piece.p[3])
-             )
-            &&
-            // check bottom of the board
-            (
-             cursor < (HEIGHT - 1)
-            )
-       ) {
+    if (piece_can_fit(&curr_piece, cursor + 1)) {
         cursor++;
+        return 0;
     }
-    // if collision is found, place piece and reset cursor
-    else {
-        board[cursor]     |= curr_piece.p[0];
-        board[cursor + 1] |= curr_piece.p[1];
-        board[cursor + 2] |= curr_piece.p[2];
-        board[cursor + 3] |= curr_piece.p[3];
-        cursor = -2;
-        curr_piece = random_piece();
+
+    for (int row = 0; row < 4; row++) {
+        int board_row = cursor + row;
+        if (board_row < 0 && curr_piece.p[row] != 0) return 1;
     }
+
+    for (int row = 0; row < 4; row++) {
+        int board_row = cursor + row;
+        if (board_row >= 0 && board_row < HEIGHT) {
+            board[board_row] |= curr_piece.p[row];
+        }
+    }
+
+    cursor = -2;
+    curr_piece = random_piece();
+    return 0;
 }
 
 void sleep_ms(int ms)
@@ -118,42 +125,21 @@ void sleep_ms(int ms)
 
 void shift_curr_piece(char dir)
 {
-    switch (dir) {
-    case 'r':
-        if (
-                (curr_piece.p[0] | curr_piece.p[1] | curr_piece.p[2] | curr_piece.p[3] ) & 0x01
-                ||
-                (curr_piece.p[0] >> 1 & board[cursor    ] |
-                 curr_piece.p[1] >> 1 & board[cursor + 1] |
-                 curr_piece.p[2] >> 1 & board[cursor + 2] |
-                 curr_piece.p[3] >> 1 & board[cursor + 3]
-                )
-           );
-        else {
-            curr_piece.p[0] >>= 1;
-            curr_piece.p[1] >>= 1;
-            curr_piece.p[2] >>= 1;
-            curr_piece.p[3] >>= 1;
+    Piece shifted = curr_piece;
+
+    for (int row = 0; row < 4; row++) {
+        if (dir == 'r') {
+            if (shifted.p[row] & 0x01) return;
+            shifted.p[row] >>= 1;
+        } else if (dir == 'l') {
+            if (shifted.p[row] & 0x80) return;
+            shifted.p[row] <<= 1;
+        } else {
+            return;
         }
-        break;
-    case 'l':
-        if (
-                (curr_piece.p[0] | curr_piece.p[1] | curr_piece.p[2] | curr_piece.p[3] ) & 0x80
-                ||
-                (curr_piece.p[0] << 1 & board[cursor    ] |
-                 curr_piece.p[1] << 1 & board[cursor + 1] |
-                 curr_piece.p[2] << 1 & board[cursor + 2] |
-                 curr_piece.p[3] << 1 & board[cursor + 3]
-                )
-           );
-        else {
-            curr_piece.p[0] <<= 1;
-            curr_piece.p[1] <<= 1;
-            curr_piece.p[2] <<= 1;
-            curr_piece.p[3] <<= 1;
-        }
-        break;
     }
+
+    if (piece_can_fit(&shifted, cursor)) curr_piece = shifted;
 }
 
 void input()
@@ -217,7 +203,10 @@ int main(void)
         input();
         print_board();
         bus = (bus + 1 < 4) ? bus + 1 : 0;
-        if (bus == 0) descend_cursor();
+        if (bus == 0 && descend_cursor()) {
+            printf("Game over!\n");
+            break;
+        }
         //sleep_ms(200);
     }
 
