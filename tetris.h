@@ -8,9 +8,11 @@
  * Uso básico:
  *   TetrisGame game;
  *   tetris_init(&game, seed);
+ *   tetris_set_difficulty(&game, TETRIS_DIFFICULTY_HARD);
  *   tetris_handle_action(&game, TETRIS_ACTION_LEFT);
- *   tetris_tick(&game);  // chamar no intervalo de gravidade desejado
+ *   tetris_tick(&game);  // agendar usando tetris_get_gravity_interval_ms
  *   tetris_render(&game, output_char, context);
+ *   score = tetris_get_score(&game);
  *
  * Converta os botões/teclas em TetrisAction na plataforma. A função output_char
  * recebe cada caractere do tabuleiro e da pontuação para desenhá-los no display.
@@ -26,9 +28,17 @@ typedef enum {
     TETRIS_ACTION_SOFT_DROP   /* Desce a peça uma linha imediatamente. */
 } TetrisAction;
 
+typedef enum {
+    TETRIS_DIFFICULTY_EASY,
+    TETRIS_DIFFICULTY_MEDIUM,
+    TETRIS_DIFFICULTY_HARD,
+    TETRIS_DIFFICULTY_EXTREME
+} TetrisDifficulty;
+
 typedef struct {
     uint8_t board[TETRIS_HEIGHT];
     unsigned int score;
+    TetrisDifficulty difficulty;
     int cursor_x;
     int cursor_y;
     Piece current_piece;
@@ -38,6 +48,46 @@ typedef struct {
 
 /* Callback que recebe cada caractere gerado por tetris_render. */
 typedef void (*TetrisOutputFn)(char value, void *context);
+
+/*
+ * Configura a dificuldade. Retorna 1 se o valor for válido e 0 se for inválido.
+ * A partida começa no nível MEDIUM.
+ */
+static inline int tetris_set_difficulty(
+    TetrisGame *game,
+    TetrisDifficulty difficulty)
+{
+    if (game == 0 ||
+        difficulty < TETRIS_DIFFICULTY_EASY ||
+        difficulty > TETRIS_DIFFICULTY_EXTREME) {
+        return 0;
+    }
+
+    game->difficulty = difficulty;
+    return 1;
+}
+
+/* Retorna a dificuldade atual do jogo. */
+static inline TetrisDifficulty tetris_get_difficulty(const TetrisGame *game)
+{
+    return game->difficulty;
+}
+
+/*
+ * Retorna o intervalo de gravidade em milissegundos. A plataforma usa esse
+ * valor para decidir quando chamar tetris_tick().
+ */
+static inline uint16_t tetris_get_gravity_interval_ms(const TetrisGame *game)
+{
+    static const uint16_t intervals[] = {480, 280, 140, 60};
+    return intervals[game->difficulty];
+}
+
+/* Retorna a pontuação atual sem exigir acesso direto aos campos do estado. */
+static inline unsigned int tetris_get_score(const TetrisGame *game)
+{
+    return game->score;
+}
 
 static inline uint32_t tetris_random_next(TetrisGame *game)
 {
@@ -249,6 +299,7 @@ static inline void tetris_init(TetrisGame *game, uint32_t seed)
         game->board[row] = 0;
     }
     game->score = 0;
+    game->difficulty = TETRIS_DIFFICULTY_MEDIUM;
     game->cursor_y = -2;
     game->random_state = seed ? seed : 0x6d2b79f5u;
     game->game_over = 0;
@@ -347,7 +398,7 @@ static inline void tetris_render(
     }
 
     tetris_output_text(output, context, "Score: ");
-    tetris_output_unsigned(output, context, game->score);
+    tetris_output_unsigned(output, context, tetris_get_score(game));
     output('\n', context);
 }
 

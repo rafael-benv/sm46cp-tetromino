@@ -65,15 +65,53 @@ static TetrisAction read_action(int timeout_ms, int *quit)
     }
 }
 
+static int choose_difficulty(TetrisDifficulty *difficulty)
+{
+    char choice[16];
+
+    while (1) {
+        fputs("Dificuldade: 1. Fácil  2. Médio  3. Difícil  4. Extrema\n> ", stdout);
+        fflush(stdout);
+        if (fgets(choice, sizeof(choice), stdin) == NULL) {
+            return 0;
+        }
+
+        if (choice[1] != '\n' && choice[1] != '\0') {
+            fputs("Escolha uma opção de 1 a 4.\n", stdout);
+            continue;
+        }
+
+        switch (choice[0]) {
+            case '1': *difficulty = TETRIS_DIFFICULTY_EASY; return 1;
+            case '2': *difficulty = TETRIS_DIFFICULTY_MEDIUM; return 1;
+            case '3': *difficulty = TETRIS_DIFFICULTY_HARD; return 1;
+            case '4': *difficulty = TETRIS_DIFFICULTY_EXTREME; return 1;
+            default:
+                fputs("Escolha uma opção de 1 a 4.\n", stdout);
+        }
+    }
+}
+
 int main(void)
 {
     TetrisGame game;
     struct termios terminal;
-    unsigned int gravity_counter = 0;
+    TetrisDifficulty difficulty;
     int quit = 0;
 
     if (!isatty(STDIN_FILENO)) {
         fputs("Execute o jogo em um terminal interativo para usar o teclado.\n", stderr);
+        return EXIT_FAILURE;
+    }
+
+    if (!choose_difficulty(&difficulty)) {
+        fputs("Não foi possível ler a dificuldade.\n", stderr);
+        return EXIT_FAILURE;
+    }
+
+    tetris_init(&game, (uint32_t)time(NULL));
+    if (!tetris_set_difficulty(&game, difficulty)) {
+        fputs("Dificuldade inválida.\n", stderr);
         return EXIT_FAILURE;
     }
 
@@ -89,21 +127,15 @@ int main(void)
         return EXIT_FAILURE;
     }
 
-    tetris_init(&game, (uint32_t)time(NULL));
     fputs("\033[2J\033[H", stdout);
 
     while (!game.game_over && !quit) {
-        TetrisAction action = read_action(70, &quit);
+        TetrisAction action = read_action(
+            (int)tetris_get_gravity_interval_ms(&game),
+            &quit);
         tetris_handle_action(&game, action);
-
         if (action == TETRIS_ACTION_NONE) {
-            gravity_counter++;
-            if (gravity_counter >= 4) {
-                tetris_tick(&game);
-                gravity_counter = 0;
-            }
-        } else if (action == TETRIS_ACTION_SOFT_DROP) {
-            gravity_counter = 0;
+            tetris_tick(&game);
         }
 
         fputs("\033[H", stdout);
@@ -114,7 +146,7 @@ int main(void)
     }
 
     if (game.game_over) {
-        fputs("Game over!\n", stdout);
+        printf("Game over! Pontuação final: %u\n", tetris_get_score(&game));
     } else if (quit) {
         fputs("Jogo encerrado.\n", stdout);
     }
