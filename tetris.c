@@ -55,6 +55,24 @@ int piece_can_fit(const Piece *piece, int top)
     return 1;
 }
 
+void clear_full_lines(void)
+{
+    // Uma linha cheia tem todos os bits correspondentes às colunas ligados.
+    const uint8_t full_row = (uint8_t)((1u << WIDTH) - 1u);
+    int write_row = HEIGHT - 1;
+
+    // Copia as linhas não cheias para baixo, ignorando as linhas completas.
+    for (int read_row = HEIGHT - 1; read_row >= 0; read_row--) {
+        if (board[read_row] == full_row) continue;
+        board[write_row--] = board[read_row];
+    }
+
+    // As posições que sobraram no topo ficam vazias.
+    while (write_row >= 0) {
+        board[write_row--] = 0;
+    }
+}
+
 void print_board()
 {
     for (int i = 0; i < HEIGHT; i++) {
@@ -108,6 +126,7 @@ int descend_cursor()
             board[board_row] |= curr_piece.p[row];
         }
     }
+    clear_full_lines();
 
     cursor = -2;
     curr_piece = random_piece();
