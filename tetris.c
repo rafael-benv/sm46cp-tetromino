@@ -45,6 +45,32 @@ int cursor = 0;
 
 Piece curr_piece;
 
+int choose_difficulty(void)
+{
+    char choice[16];
+
+    while (1) {
+        printf("Escolha a dificuldade:\n");
+        printf("1. Fácil\n2. Médio\n3. Difícil\n4. Extrema\n> ");
+        fflush(stdout);
+
+        if (fgets(choice, sizeof(choice), stdin) == NULL) return 0;
+        if (choice[1] != '\n' && choice[1] != '\0') {
+            printf("Opção inválida. Escolha de 1 a 4.\n");
+            continue;
+        }
+
+        switch (choice[0]) {
+            case '1': update_ms = 120; return 1;
+            case '2': update_ms = 70;  return 1;
+            case '3': update_ms = 35;  return 1;
+            case '4': update_ms = 15;  return 1;
+            default:
+                printf("Opção inválida. Escolha de 1 a 4.\n");
+        }
+    }
+}
+
 int piece_anchor_x(const Piece *piece)
 {
     int anchor = WIDTH;
@@ -281,6 +307,7 @@ void reset_terminal_settings()
 int main(void)
 {
     srand((unsigned int)time(NULL));
+    if (!choose_difficulty()) return 0;
     set_terminal_settings();
 
     curr_piece = random_piece();
