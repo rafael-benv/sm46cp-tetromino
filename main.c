@@ -12,6 +12,10 @@
 
 static struct termios original_terminal;
 
+/*
+ * Este frontend converte teclas em TetrisAction e envia a renderização ao
+ * terminal; o núcleo só recebe ações e um callback, sem depender de teclado.
+ */
 static void write_output(char value, void *context)
 {
     FILE *stream = context;
