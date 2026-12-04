@@ -30,13 +30,14 @@
 #define WIDTH  8
 
 // código para voltar o cursor do terminal e imprimir no mesmo lugar
-#define BACK do { printf("\x1b[%dF", HEIGHT); } while (0);
+#define BACK do { printf("\x1b[%dF", HEIGHT + 1); } while (0);
 
 // valor do tempo entre cada atualização de direção
 uint16_t update_ms  = 70;
 
 // tabuleiro, matriz das peças já fixas
 uint8_t board[HEIGHT];
+unsigned int score = 0;
 
 // cursor invisível
 int cursor_x = 0;
@@ -111,17 +112,26 @@ void clear_full_lines(void)
 {
     // Uma linha cheia tem todos os bits correspondentes às colunas ligados.
     const uint8_t full_row = (uint8_t)((1u << WIDTH) - 1u);
+    static const unsigned int line_scores[] = {0, 100, 300, 500, 800};
+    int cleared_lines = 0;
     int write_row = HEIGHT - 1;
 
     // Copia as linhas não cheias para baixo, ignorando as linhas completas.
     for (int read_row = HEIGHT - 1; read_row >= 0; read_row--) {
-        if (board[read_row] == full_row) continue;
+        if (board[read_row] == full_row) {
+            cleared_lines++;
+            continue;
+        }
         board[write_row--] = board[read_row];
     }
 
     // As posições que sobraram no topo ficam vazias.
     while (write_row >= 0) {
         board[write_row--] = 0;
+    }
+
+    if (cleared_lines < (int)(sizeof(line_scores) / sizeof(line_scores[0]))) {
+        score += line_scores[cleared_lines];
     }
 }
 
@@ -156,6 +166,7 @@ void print_board()
         }
         printf("\n");
     }
+    printf("Score: %u\n", score);
     // scroll back the terminal
     BACK;
 }
@@ -281,7 +292,7 @@ int main(void)
         print_board();
         bus = (bus + 1 < 4) ? bus + 1 : 0;
         if (bus == 0 && descend_cursor()) {
-            printf("Game over!\n");
+            printf("\x1b[%dEGame over! Final score: %u\n", HEIGHT + 1, score);
             break;
         }
         //sleep_ms(200);
