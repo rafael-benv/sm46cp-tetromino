@@ -254,8 +254,9 @@ void shift_curr_piece(char dir)
     }
 }
 
-void input()
+int input(void)
 {
+    int move_down = 0;
     fd_set readfds;
     FD_ZERO(&readfds);
     FD_SET(STDIN_FILENO, &readfds);
@@ -277,6 +278,7 @@ void input()
                     if (seq[0] == '[') {
                         switch (seq[1]) {
                             case 'A': rotate_curr_piece(); break;
+                            case 'B': move_down = 1;           break;
                             case 'C': shift_curr_piece('r');    break;
                             case 'D': shift_curr_piece('l');    break;
                         }
@@ -288,6 +290,7 @@ void input()
     }
 
     select(0, NULL, NULL, NULL, &tv);
+    return move_down;
 }
 
 struct termios oldt, newt;
@@ -315,10 +318,10 @@ int main(void)
     uint8_t bus = 0;
 
     while (1) {
-        input();
+        int move_down = input();
         print_board();
         bus = (bus + 1 < 4) ? bus + 1 : 0;
-        if (bus == 0 && descend_cursor()) {
+        if ((bus == 0 || move_down) && descend_cursor()) {
             printf("\x1b[%dEGame over! Final score: %u\n", HEIGHT + 1, score);
             break;
         }

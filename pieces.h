@@ -13,10 +13,7 @@ typedef struct piece {
 // Cada peça usa quatro linhas de bits e deve caber em uma matriz local 4x4.
 // Os bits de cada linha indicam as colunas do tabuleiro.
 static const Piece I = {
-    0b00001111, 
-    0b00000000, 
-    0b00000000, 
-    0b00000000
+    {0x0f, 0x00, 0x00, 0x00}
 };
 
 static const Piece O = {
