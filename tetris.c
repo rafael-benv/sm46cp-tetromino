@@ -27,7 +27,7 @@
 
 // definir a escala do jogo com essas constantes
 #define HEIGHT 16
-#define WIDTH  8
+#define WIDTH  20
 
 // código para voltar o cursor do terminal e imprimir no mesmo lugar
 #define BACK do { printf("\x1b[%dF", HEIGHT + 1); } while (0);
