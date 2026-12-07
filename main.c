@@ -50,8 +50,28 @@ void max_init(void)
     max_send(0x0C, 0x01, 0x01);
 }
 
+void init_ucon(void)
+{
+	WDTCTL = WDTPW | WDTHOLD;
+
+    /*
+    MCLK -> 16 MHz
+    SMCLK -> 2 MHz
+    ACLK -> 32768 Hz
+    */
+	DCOCTL  = CALDCO_16MHZ;
+	BCSCTL1 = CALBC1_16MHZ;
+	BCSCTL2 = DIVS0 + DIVS1;
+	BCSCTL3 = XCAP0 + XCAP1;
+
+	while(BCSCTL3 & LFXT1OF);
+
+	__enable_interrupt();
+}
+
 int main(void)
 {
+	init_ucon();
 	init_spi();
-	max_send(2, 0b10100101, 0b011111111)
+	max_send(2, 0b10100101, 0b011111111);
 }
