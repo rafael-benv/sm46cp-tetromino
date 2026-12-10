@@ -62,8 +62,7 @@ void max_init(void)
     max_send(0x0C, 0x01, 0x01);
 }
 
-// Unica funcao utilizada no resto do codigo, ela pega uma matriz em C e imprime
-// ela na matriz de leds. Explicacao:
+// Funcao para desenhar a matriz do codigo na matriz de leds
 // i + 1 porque deve comecar no registrador 0x01 da matriz de leds, e vai ate o 0x08
 // arr[15 - i] porque o primeiro dado vai para o modulo de cima, e a ordem comeca em 15 e desce
 // reverse8(arr[i]) porque o segundo dado fica no modulo debaixo, e a ordem comeca em 0
@@ -78,37 +77,25 @@ void max_update(uint8_t *arr)
 // ----------------------------------------------
 // JOYSTICK
 // ----------------------------------------------
-unsigned int vertical = 0, horizontal = 0;
-int adc_data[4][5];
+volatile unsigned int vertical = 0, horizontal = 0;
+volatile int adc_data[2];
 void init_ADC10(void)
 {
 	ADC10CTL0 &= ~ENC;
-    ADC10CTL0 = ADC10SHT1 | MSC | ADC10ON | ADC10IE;
-    ADC10CTL1 = INCH_4 | ADC10DIV0 | ADC10SSEL1 | ADC10SSEL0 | CONSEQ_3;
-    ADC10AE0 = BIT0 | BIT4;
+    ADC10CTL0 = ADC10SHT_3 | MSC | ADC10ON | ADC10IE;
+    ADC10CTL1 = INCH_4 | CONSEQ_3;
+    ADC10AE0 = BIT3 | BIT4;
     ADC10DTC0 = 0x00;
-    ADC10DTC1 = 20;
+    ADC10DTC1 = 2;
     ADC10SA = (uint16_t)adc_data;
     ADC10CTL0 |= ENC | ADC10SC;
 }
 
 #pragma vector=ADC10_VECTOR
 __interrupt void RTI_ADC10(void){
-    ADC10CTL0 &= ~(ENC);
+    vertical = adc_data[0];
 
-    int soma = 0;
-    uint8_t i;
-    for (i = 0; i < 4; i++) {
-    	soma += adc_data[i][5];
-    }
-    vertical = soma >> 2;
-
-    soma = 0;
-
-	for (i = 0; i < 4; i++) {
-    	soma += adc_data[i][0];
-    }
-    horizontal = soma >> 2;
+    horizontal = adc_data[1];
 
     ADC10SA = (uint16_t)adc_data;
     ADC10CTL0 |= ENC | ADC10SC;
@@ -238,6 +225,7 @@ void input(void)
 {
     if (horizontal < 300 && detect_collision(cursor_x + 1, cursor_y) == 0) cursor_x++;
     if (horizontal > 900 && detect_collision(cursor_x - 1, cursor_y) == 0) cursor_x--;
+    //if (vertical < 100) rotate_piece();
 }
 
 void draw_tetris(void)
@@ -253,14 +241,35 @@ void draw_tetris(void)
     board[cursor_y - 2] &= ~((curr_piece.p[3] << cursor_x) >> 1);
 }
 
+void init_timer0()
+{
+	TA0CTL   = TASSEL1 | ID1 | ID0 | MC0;
+	TA0CCR0  = 19999;
+    TA0CCTL0 = CCIE;
+}
+
+uint16_t sw_div = 0;
+#pragma vector=TIMER0_A0_VECTOR
+__interrupt void rti_timer0_a0(void)
+{
+    input();
+    draw_tetris();
+    sw_div++;
+    if (sw_div >= 10) {
+        sw_div = 0;
+        update_cursor();
+    }
+}
+
 // ----------------------------------------------
 // MICRO
 // ----------------------------------------------
 
 void init_pins(void)
 {
-    P1DIR = 0xFF;
+    P1DIR &= ~(BIT1 | BIT0);
     P1OUT = 0x00;
+    //P1REN |= BIT1 | BIT0;
 
 	P2DIR = 0xFF;
 	P2OUT = 0x00;
@@ -296,13 +305,10 @@ int main(void)
 	init_ucon();
 	init_spi();
     init_ADC10();
+    init_timer0();
     max_init();
 
     get_next_piece();
     do {
-        input();
-        draw_tetris();
-        update_cursor();
-        __delay_cycles(5000000);
     } while (1);
 }
