@@ -83,8 +83,8 @@ void init_ADC10(void)
 {
 	ADC10CTL0 &= ~ENC;
     ADC10CTL0 = ADC10SHT_3 | MSC | ADC10ON | ADC10IE;
-    ADC10CTL1 = INCH_4 | CONSEQ_3;
-    ADC10AE0 = BIT3 | BIT4;
+    ADC10CTL1 = INCH_1 | CONSEQ0;
+    ADC10AE0 = BIT1 | BIT0;
     ADC10DTC0 = 0x00;
     ADC10DTC1 = 2;
     ADC10SA = (uint16_t)adc_data;
@@ -98,7 +98,6 @@ __interrupt void RTI_ADC10(void){
     horizontal = adc_data[1];
 
     ADC10SA = (uint16_t)adc_data;
-    ADC10CTL0 |= ENC | ADC10SC;
 }
 
 // ----------------------------------------------
@@ -221,11 +220,25 @@ void update_cursor(void)
     }
 }
 
+void clear_lines(void) {
+    uint8_t i, j;
+    for (i = 0; i < 16; i++) {
+        if (board[i] == 0xFF) {
+            for (j = i; j < 16 - 1; j++) {
+                board[j] = board[j + 1];
+            }
+            board[16 - 1] = 0x00;
+            i--; 
+        }
+    }
+}
+
 void input(void)
 {
     if (horizontal < 300 && detect_collision(cursor_x + 1, cursor_y) == 0) cursor_x++;
     if (horizontal > 900 && detect_collision(cursor_x - 1, cursor_y) == 0) cursor_x--;
-    //if (vertical < 100) rotate_piece();
+    if (vertical < 500) rotate_piece();
+    if (vertical > 800 && detect_collision(cursor_x, cursor_y - 1) == 0) cursor_y--;
 }
 
 void draw_tetris(void)
@@ -241,6 +254,8 @@ void draw_tetris(void)
     board[cursor_y - 2] &= ~((curr_piece.p[3] << cursor_x) >> 1);
 }
 
+uint16_t sw_div = 0;
+uint8_t  difficulty = 10;
 void init_timer0()
 {
 	TA0CTL   = TASSEL1 | ID1 | ID0 | MC0;
@@ -248,17 +263,46 @@ void init_timer0()
     TA0CCTL0 = CCIE;
 }
 
-uint16_t sw_div = 0;
 #pragma vector=TIMER0_A0_VECTOR
 __interrupt void rti_timer0_a0(void)
 {
+    ADC10CTL0 |= ENC | ADC10SC;
     input();
     draw_tetris();
     sw_div++;
-    if (sw_div >= 10) {
+    if (sw_div >= difficulty) {
         sw_div = 0;
         update_cursor();
     }
+    clear_lines();
+}
+
+void init_timer1()
+{
+    TA1CTL   = TASSEL1 | ID1 | ID0;
+	TA1CCR0  = 4999;
+    TA1CCTL0 = CCIE;
+}
+
+
+#pragma vector=TIMER1_A0_VECTOR
+__interrupt void rti_timer1_a0(void)
+{
+    TA1CTL &= ~MC0;
+    if (~P1IN & BIT3) {
+        if (difficulty > 5) difficulty -= 2;
+    }
+    
+    P1IFG &= ~(BIT3);
+    P1IE |= BIT3;
+}
+
+#pragma vector=PORT1_VECTOR
+__interrupt void rti_port1(void)
+{
+	P1IE  &= ~(BIT3);
+
+	TA1CTL |= MC0;
 }
 
 // ----------------------------------------------
@@ -267,9 +311,10 @@ __interrupt void rti_timer0_a0(void)
 
 void init_pins(void)
 {
-    P1DIR &= ~(BIT1 | BIT0);
+    P1DIR &= ~(BIT3 | BIT1 | BIT0);
     P1OUT = 0x00;
-    //P1REN |= BIT1 | BIT0;
+    P1IE  |= BIT3;
+    P1IFG = 0x00;
 
 	P2DIR = 0xFF;
 	P2OUT = 0x00;
@@ -306,6 +351,7 @@ int main(void)
 	init_spi();
     init_ADC10();
     init_timer0();
+    init_timer1();
     max_init();
 
     get_next_piece();
